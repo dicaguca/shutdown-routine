@@ -444,10 +444,33 @@
             </svg>
         );
 
+        const ArchiveIcon = ({ className = 'h-4 w-4' }) => (
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                <rect x="3" y="4" width="14" height="4" rx="1"></rect>
+                <path d="M4.5 8v7a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V8"></path>
+                <path d="M8.5 11h3"></path>
+            </svg>
+        );
+
+        const ARCHIVE_PLACEHOLDER = 'Nothing archived yet. Highlight text in your notes and click "Archive selection", or write here directly.';
+        const NOTICE_DURATION_MS = 2600;
+
+        // Each note has an archive page beside it, stored and synced exactly like the
+        // note itself under `${storageKey}Archive` / `${cloudKey}-archive`.
         const RichTextModal = ({ isOpen, title, headerLabel, storageKey, starterContent, placeholder, cloudKey = null, editorClassName = '', modalWidthClass = 'max-w-5xl', editorPaddingClass = 'px-4 sm:px-5', onClose }) => {
             const editorRef = useRef(null);
             const selectionRef = useRef(null);
             const [isEmpty, setIsEmpty] = useState(false);
+
+            const [page, setPage] = useState('notes');
+            const [notice, setNotice] = useState(null);
+            const noticeTimerRef = useRef(null);
+            const archiveStorageKey = `${storageKey}Archive`;
+            const archiveCloudKey = cloudKey ? `${cloudKey}-archive` : null;
+            const isArchivePage = page === 'archive';
+            const activeStorageKey = isArchivePage ? archiveStorageKey : storageKey;
+            const activeCloudKey = isArchivePage ? archiveCloudKey : cloudKey;
+            const activeStarterContent = isArchivePage ? '' : starterContent;
 
             const [syncStatus, setSyncStatus] = useState('loading');
             const pushTimerRef = useRef(null);
@@ -466,13 +489,13 @@
             const pushToCloud = (keepalive = false) => {
                 clearTimeout(pushTimerRef.current);
                 pushTimerRef.current = null;
-                const html = window.localStorage.getItem(storageKey);
-                if (!cloudKey || html === null) return;
+                const html = window.localStorage.getItem(activeStorageKey);
+                if (!activeCloudKey || html === null) return;
                 unsyncedRef.current = true;
                 setSyncStatus('saving');
-                pushCloudNote(cloudKey, html, getStoredUpdatedAt(storageKey) || Date.now(), keepalive)
+                pushCloudNote(activeCloudKey, html, getStoredUpdatedAt(activeStorageKey) || Date.now(), keepalive)
                     .then(() => {
-                        if (window.localStorage.getItem(storageKey) === html) {
+                        if (window.localStorage.getItem(activeStorageKey) === html) {
                             unsyncedRef.current = false;
                             setSyncStatus('saved');
                         }
@@ -487,7 +510,7 @@
             useEffect(() => {
                 if (!isOpen) return;
                 document.execCommand('defaultParagraphSeparator', false, 'p');
-                const localContent = getStoredContent(storageKey, starterContent);
+                const localContent = getStoredContent(activeStorageKey, activeStarterContent);
                 if (editorRef.current) {
                     showInEditor(localContent);
                 } else {
@@ -495,23 +518,23 @@
                 }
                 editedRef.current = false;
 
-                if (!cloudKey) return;
+                if (!activeCloudKey) return;
                 let cancelled = false;
                 setSyncStatus('loading');
-                fetchCloudNote(cloudKey)
+                fetchCloudNote(activeCloudKey)
                     .then((cloudNote) => {
                         if (cancelled) return;
-                        const localHtml = window.localStorage.getItem(storageKey);
-                        const localUpdatedAt = getStoredUpdatedAt(storageKey);
+                        const localHtml = window.localStorage.getItem(activeStorageKey);
+                        const localUpdatedAt = getStoredUpdatedAt(activeStorageKey);
                         const cloudUpdatedAt = cloudNote ? Number(cloudNote.updatedAt) || 0 : 0;
 
                         if (cloudNote && cloudUpdatedAt > localUpdatedAt && !editedRef.current) {
                             // Cloud is newer: use it, but keep the replaced browser copy just in case.
                             if (localHtml && localHtml !== cloudNote.html) {
-                                window.localStorage.setItem(`${storageKey}PreviousLocal`, localHtml);
+                                window.localStorage.setItem(`${activeStorageKey}PreviousLocal`, localHtml);
                             }
-                            saveStoredContent(storageKey, cloudNote.html, cloudUpdatedAt);
-                            showInEditor(cloudNote.html || starterContent);
+                            saveStoredContent(activeStorageKey, cloudNote.html, cloudUpdatedAt);
+                            showInEditor(cloudNote.html || activeStarterContent);
                             setSyncStatus('saved');
                         } else if (localHtml !== null && (!cloudNote || localUpdatedAt > cloudUpdatedAt)) {
                             // This browser has the newer copy (or the cloud has none yet): upload it.
@@ -526,7 +549,7 @@
                 return () => {
                     cancelled = true;
                 };
-            }, [isOpen, storageKey, starterContent, cloudKey]);
+            }, [isOpen, activeStorageKey, activeStarterContent, activeCloudKey]);
 
             useEffect(() => {
                 if (!isOpen) return;
@@ -544,9 +567,13 @@
                     document.removeEventListener('visibilitychange', handleVisibilityChange);
                     window.removeEventListener('pagehide', handlePageHide);
                     window.removeEventListener('online', handleOnline);
+                    // Also runs when switching between Notes and Archive, so the page
+                    // being left gets its pending save sent.
                     flushPendingPush();
                 };
-            }, [isOpen]);
+            }, [isOpen, page]);
+
+            useEffect(() => () => clearTimeout(noticeTimerRef.current), []);
 
             useEffect(() => {
                 if (!isOpen) return;
@@ -569,12 +596,12 @@
                 syncEditorPresentation(editorRef.current);
                 const nextContent = normalizeEditorHtml(editorRef.current.innerHTML);
                 setIsEmpty(!nextContent);
-                const valueToStore = nextContent || starterContent;
+                const valueToStore = nextContent || activeStarterContent;
                 if (valueToStore === lastSavedRef.current) return;
                 lastSavedRef.current = valueToStore;
-                saveStoredContent(storageKey, valueToStore);
+                saveStoredContent(activeStorageKey, valueToStore);
                 editedRef.current = true;
-                if (!cloudKey) return;
+                if (!activeCloudKey) return;
                 setSyncStatus('saving');
                 clearTimeout(pushTimerRef.current);
                 pushTimerRef.current = setTimeout(() => pushToCloud(), SYNC_DELAY_MS);
@@ -603,6 +630,100 @@
                 prepareEditorDom(editorRef.current);
                 persistEditorContent();
                 saveSelection();
+            };
+
+            const showNotice = (message) => {
+                clearTimeout(noticeTimerRef.current);
+                setNotice(message);
+                noticeTimerRef.current = setTimeout(() => setNotice(null), NOTICE_DURATION_MS);
+            };
+
+            const switchPage = (nextPage) => {
+                if (nextPage === page) return;
+                persistEditorContent();
+                selectionRef.current = null;
+                setPage(nextPage);
+            };
+
+            // Prepends a dated entry to the archive. Starts from whichever archive copy
+            // (browser or cloud) is newer, so an archive edited on another device isn't
+            // overwritten. If the upload fails, the browser copy is newer and is sent the
+            // next time the Archive page opens.
+            const addToArchive = async (entryHtml) => {
+                const dateLabel = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+                let baseHtml = window.localStorage.getItem(archiveStorageKey) || '';
+                if (archiveCloudKey) {
+                    try {
+                        const cloudNote = await fetchCloudNote(archiveCloudKey);
+                        if (cloudNote && (Number(cloudNote.updatedAt) || 0) > getStoredUpdatedAt(archiveStorageKey)) {
+                            if (baseHtml && baseHtml !== cloudNote.html) {
+                                window.localStorage.setItem(`${archiveStorageKey}PreviousLocal`, baseHtml);
+                            }
+                            baseHtml = cloudNote.html;
+                        }
+                    } catch (error) {
+                        // Offline: build on the browser copy.
+                    }
+                }
+                const holder = document.createElement('div');
+                holder.innerHTML = `<p><strong>${dateLabel}</strong></p>${entryHtml}<p><br></p>${normalizeEditorHtml(baseHtml)}`;
+                prepareEditorDom(holder);
+                const updatedAt = Date.now();
+                saveStoredContent(archiveStorageKey, holder.innerHTML, updatedAt);
+                if (archiveCloudKey) await pushCloudNote(archiveCloudKey, holder.innerHTML, updatedAt);
+            };
+
+            const archiveSelection = async () => {
+                if (!editorRef.current) return;
+                editorRef.current.focus();
+                restoreSelection();
+                const selection = window.getSelection();
+                const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+                if (!range || range.collapsed || !editorRef.current.contains(range.commonAncestorContainer)) {
+                    showNotice('Highlight the text you want to archive first');
+                    return;
+                }
+
+                const holder = document.createElement('div');
+                holder.appendChild(range.cloneContents());
+                if (!holder.textContent.trim()) {
+                    showNotice('Highlight the text you want to archive first');
+                    return;
+                }
+                // A selection inside one bullet list copies bare <li>s; keep them in a list.
+                if (Array.from(holder.children).some((child) => child.tagName === 'LI')) {
+                    const list = document.createElement('ul');
+                    while (holder.firstChild) list.appendChild(holder.firstChild);
+                    holder.appendChild(list);
+                }
+                prepareEditorDom(holder);
+                const entryHtml = holder.innerHTML;
+
+                // execCommand keeps the removal undoable with Ctrl+Z.
+                document.execCommand('delete', false, null);
+                // Archiving a whole paragraph or bullet leaves its now-empty line behind.
+                // Backspace it away (an emptied bullet takes two: out of the list, then gone),
+                // still through execCommand so Ctrl+Z brings everything back.
+                const caretLineIsEmpty = () => {
+                    const caret = window.getSelection();
+                    let line = caret && caret.anchorNode;
+                    while (line && line.parentNode !== editorRef.current && line.tagName !== 'LI') line = line.parentNode;
+                    return Boolean(line && line !== editorRef.current && !line.textContent.trim()
+                        && editorRef.current.textContent.trim());
+                };
+                for (let attempt = 0; attempt < 2 && caretLineIsEmpty(); attempt++) {
+                    document.execCommand('delete', false, null);
+                }
+                prepareEditorDom(editorRef.current);
+                persistEditorContent();
+                saveSelection();
+
+                try {
+                    await addToArchive(entryHtml);
+                    showNotice('Moved to archive ✓');
+                } catch (error) {
+                    showNotice('Moved to archive · saved on this device');
+                }
             };
 
             const handleEditorKeyDown = (event) => {
@@ -635,10 +756,13 @@
                         <div className="flex items-center justify-between gap-4 border-b border-purple-100 px-5 py-3 sm:px-6 sm:py-3.5">
                             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 pt-0.5">
                                 <p className="text-xs font-bold uppercase tracking-[0.2em] text-purple-500">{headerLabel}</p>
-                                {cloudKey && (
+                                {activeCloudKey && (
                                     <p className={`text-[11px] font-semibold ${syncStatus === 'offline' ? 'text-rose-500' : 'text-gray-400'}`}>
                                         {SYNC_STATUS_LABELS[syncStatus]}
                                     </p>
+                                )}
+                                {notice && (
+                                    <p role="status" className="text-[11px] font-semibold text-emerald-600">{notice}</p>
                                 )}
                             </div>
                             <button
@@ -660,7 +784,7 @@
                                 <ToolbarButton label={<AlignLeftIcon />} title="Align Left" onClick={() => runCommand('justifyLeft')} />
                                 <ToolbarButton label={<AlignCenterIcon />} title="Align Center" onClick={() => runCommand('justifyCenter')} />
                                 <ToolbarButton label={<AlignRightIcon />} title="Align Right" onClick={() => runCommand('justifyRight')} />
-                                <label className="ml-auto min-w-[88px] sm:min-w-[96px]">
+                                <label className="min-w-[72px] sm:min-w-[80px]">
                                     <span className="sr-only">Font size</span>
                                     <select
                                         defaultValue="4"
@@ -672,6 +796,29 @@
                                         ))}
                                     </select>
                                 </label>
+                                <div className="ml-auto flex items-center gap-1">
+                                    {!isArchivePage && (
+                                        <ToolbarButton
+                                            label={<span className="flex items-center gap-1.5"><ArchiveIcon /><span className="hidden sm:inline">Archive selection</span></span>}
+                                            title="Move the highlighted text to the archive"
+                                            onClick={archiveSelection}
+                                        />
+                                    )}
+                                    <div className="flex rounded-lg bg-violet-50 p-0.5" role="tablist" aria-label={`${title} pages`}>
+                                        {[['notes', title], ['archive', 'Archive']].map(([pageKey, pageLabel]) => (
+                                            <button
+                                                key={pageKey}
+                                                type="button"
+                                                role="tab"
+                                                aria-selected={page === pageKey}
+                                                onClick={() => switchPage(pageKey)}
+                                                className={`h-7 rounded-md px-3 text-sm font-semibold transition-colors ${page === pageKey ? 'bg-white text-violet-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                                            >
+                                                {pageLabel}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
                             </div>
 
                             <div className="min-h-0 flex-1 rounded-2xl border border-purple-100 bg-white/90 shadow-inner">
@@ -680,7 +827,7 @@
                                     contentEditable
                                     suppressContentEditableWarning
                                     className={`editor-surface ${editorClassName} h-full overflow-y-auto rounded-2xl ${editorPaddingClass} py-4 text-base text-gray-700 sm:py-5 ${isEmpty ? 'editor-empty' : ''}`}
-                                    data-placeholder={placeholder}
+                                    data-placeholder={isArchivePage ? ARCHIVE_PLACEHOLDER : placeholder}
                                     onInput={persistEditorContent}
                                     onKeyDown={handleEditorKeyDown}
                                     onKeyUp={saveSelection}

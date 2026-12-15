@@ -25,6 +25,7 @@ Each screen has its own URL: `#/welcome`, `#/step1` … `#/step11`, `#/complete`
 - Everything is in `index.html`: React 18 and Tailwind from CDNs, with JSX compiled in the browser by Babel standalone.
 - Babel is pinned to `7.23.9` and the script uses the classic JSX runtime pragma. Newer Babel versions broke the page, so don't unpin it.
 - Mantras and Lessons notes save to the browser's `localStorage` (`shutdownRoutineMantrasContent`, `shutdownRoutineLessonsContent`) as you type, and about a second later to the sadhanas API (`https://api.sadhanas.app/night-mantras` and `/night-lessons`, Cloudflare Worker + KV) as `{ html, updatedAt }`. When a note opens, whichever copy was edited last wins; a browser copy replaced by a newer cloud copy is kept under `<key>PreviousLocal`. The API only accepts requests from the origins listed in its `ALLOWED_ORIGINS`, which includes `https://night.sadhanas.app` but not GitHub Pages, so cloud sync works on the sadhanas.app address only.
+- Each notes window has an **Archive** page (the switch on the right of the formatting bar). "Archive selection" moves the highlighted text to the top of the archive under today's date. Archives are stored and synced exactly like the notes, under `<storageKey>Archive` in the browser and `/night-mantras-archive` / `/night-lessons-archive` in the API.
 
 ## Making changes
 
