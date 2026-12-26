@@ -336,6 +336,31 @@
         // whichever copy was edited last wins. text/plain keeps the PUT a "simple" CORS
         // request, so it can still be sent with keepalive while the page is closing.
         const SYNC_API_URL = 'https://api.sadhanas.app';
+
+        // --- sadhanas API sign-in ---
+        // The API only answers browsers signed in at https://api.sadhanas.app/auth
+        // (a year-long cookie for .sadhanas.app). Every API call goes through here so
+        // the cookie is always sent, and a "Sign in to sync" link appears if it's missing.
+        const SADHANAS_SIGN_IN_URL = 'https://api.sadhanas.app/auth';
+
+        function showSadhanasSignIn() {
+            if (document.getElementById('sadhanas-signin-banner')) return;
+            const banner = document.createElement('a');
+            banner.id = 'sadhanas-signin-banner';
+            banner.href = `${SADHANAS_SIGN_IN_URL}?return=${encodeURIComponent(location.href)}`;
+            banner.textContent = 'Not syncing: sign in to sync your data →';
+            banner.style.cssText = 'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:99999;' +
+                'background:#2a2e34;color:#fff;padding:10px 18px;border-radius:999px;font:600 14px system-ui,sans-serif;' +
+                'text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.25)';
+            document.body.appendChild(banner);
+        }
+
+        async function sadhanasApiFetch(url, options = {}) {
+            const response = await fetch(url, { ...options, credentials: 'include' });
+            if (response.status === 401) showSadhanasSignIn();
+            return response;
+        }
+
         const SYNC_DELAY_MS = 1200;
         const SYNC_STATUS_LABELS = {
             loading: 'Syncing…',
@@ -345,7 +370,7 @@
         };
 
         const fetchCloudNote = async (cloudKey) => {
-            const response = await fetch(`${SYNC_API_URL}/${cloudKey}`, { cache: 'no-store' });
+            const response = await sadhanasApiFetch(`${SYNC_API_URL}/${cloudKey}`, { cache: 'no-store' });
             if (!response.ok) throw new Error(`GET ${response.status}`);
             const data = await response.json();
             return data && typeof data.html === 'string' ? data : null;
@@ -353,7 +378,7 @@
 
         const pushCloudNote = async (cloudKey, html, updatedAt, keepalive = false) => {
             const body = JSON.stringify({ html, updatedAt });
-            const response = await fetch(`${SYNC_API_URL}/${cloudKey}`, {
+            const response = await sadhanasApiFetch(`${SYNC_API_URL}/${cloudKey}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
                 body,
