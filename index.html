@@ -66,16 +66,16 @@
             margin-bottom: 12pt;
         }
         .editor-surface-relaxed p {
-            margin: 0 0 1rem;
+            margin: 0 0 1.5rem;
         }
         .editor-surface-relaxed p[data-spacing="m"] {
-            margin-bottom: 12pt;
+            margin-bottom: 18pt;
         }
         .editor-surface-relaxed p[data-spacing="l"] {
-            margin-bottom: 14pt;
+            margin-bottom: 20pt;
         }
         .editor-surface-relaxed p[data-spacing="xl"] {
-            margin-bottom: 16pt;
+            margin-bottom: 22pt;
         }
         .editor-surface p:last-child {
             margin-bottom: 0;
@@ -154,6 +154,7 @@
                 storageKey: STORAGE_KEYS.commitments,
                 cloudKey: 'core-commitments',
                 placeholder: 'Write your core commitments here...',
+                editorClassName: 'editor-surface-relaxed',
                 modalWidthClass: 'max-w-4xl'
             }
         };
