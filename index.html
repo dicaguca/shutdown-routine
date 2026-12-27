@@ -74,6 +74,10 @@
         .editor-surface-relaxed p {
             margin: 0 0 1.5rem;
         }
+        /* Core Commitments: slightly tighter default paragraph gap than Lessons. */
+        .editor-surface-relaxed.editor-surface-commitments p {
+            margin-bottom: 18px;
+        }
         .editor-surface-relaxed p[data-spacing="m"] {
             margin-bottom: 18pt;
         }
@@ -160,6 +164,7 @@
                 storageKey: STORAGE_KEYS.commitments,
                 cloudKey: 'core-commitments',
                 placeholder: 'Write your core commitments here...',
+                editorClassName: 'editor-surface-relaxed editor-surface-commitments',
                 modalWidthClass: 'max-w-4xl'
             }
         };
