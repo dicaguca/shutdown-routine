@@ -65,9 +65,9 @@
         .editor-surface p[data-spacing="xl"] {
             margin-bottom: 12pt;
         }
-        /* Plain (unsized) text matches the size menu's default "M". Two classes so it
-           outranks Tailwind's text-base on the same element. */
-        .editor-surface.editor-surface-relaxed {
+        /* Lessons only: plain (unsized) text matches the size menu's default "M".
+           Two classes so it outranks Tailwind's text-base on the same element. */
+        .editor-surface.editor-surface-large {
             font-size: 1.12rem;
             line-height: 1.65;
         }
@@ -149,7 +149,7 @@
                 storageKey: STORAGE_KEYS.lessons,
                 cloudKey: 'night-lessons',
                 placeholder: 'Capture your lessons, insights, and wisdom here...',
-                editorClassName: 'editor-surface-relaxed',
+                editorClassName: 'editor-surface-relaxed editor-surface-large',
                 modalWidthClass: 'max-w-4xl'
             },
             // Shared by the Morning and Night routines: both use the same cloud note.
