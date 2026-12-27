@@ -65,6 +65,11 @@
         .editor-surface p[data-spacing="xl"] {
             margin-bottom: 12pt;
         }
+        /* Plain (unsized) text matches the size menu's default "M". Two classes so it
+           outranks Tailwind's text-base on the same element. */
+        .editor-surface.editor-surface-relaxed {
+            font-size: 1.12rem;
+        }
         .editor-surface-relaxed p {
             margin: 0 0 1.5rem;
         }
