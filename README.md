@@ -13,7 +13,7 @@ A guided evening shutdown routine: a single-page app that walks through 11 steps
 5. Mantras (built-in notes editor, shared with the Morning routine)
 6. Lessons & Wisdom (built-in notes editor)
 7. Core Commitments (built-in notes editor, shared with the Morning routine)
-8. D RAM 2025 Review
+8. D RAM 2026 Review
 9. Write D Journal Entry
 10. Close the Routine with Sunny
 11. Get Ready for Your Rooting Ritual
